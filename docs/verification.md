@@ -1,6 +1,6 @@
 # Phase 3A verification — December 22, 2026
 
-Validated application commit [44a44053ae04](https://github.com/nanibot1/nanibot1-healthcare-translation-app/commit/44a44053ae0440ca6a4f641c6a702a82ce8f5688) in [GitHub Actions run 51013603976](https://github.com/nanibot1/nanibot1-healthcare-translation-app/actions/runs/51013603976). The source, tests and lockfile at that commit were verified before promoting the changes to main.
+Validated application commit [44a44053ae04](https://github.com/jihongcha/nanibot1-healthcare-translation-app/commit/44a44053ae0440ca6a4f641c6a702a82ce8f5688) in [GitHub Actions run 51013603976](https://github.com/jihongcha/nanibot1-healthcare-translation-app/actions/runs/51013603976). The source, tests and lockfile at that commit were verified before promoting the changes to main.
 
 | Check | Result |
 |---|---|
@@ -24,7 +24,7 @@ These screenshots were captured in the successful automated offline browser test
 
 - [Desktop preview](previews/offline-desktop.png)
 - [Mobile preview](previews/offline-mobile.png)
-- [Original CI artifact](https://github.com/nanibot1/nanibot1-healthcare-translation-app/actions/runs/51013603976/artifacts/17526858704) (expires January 5, 2027; committed previews remain available).
+- [Original CI artifact](https://github.com/jihongcha/nanibot1-healthcare-translation-app/actions/runs/51013603976/artifacts/17526858704) (expires January 5, 2027; committed previews remain available).
 
 ## Remaining limitations
 

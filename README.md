@@ -51,7 +51,7 @@ See [architecture and privacy review](docs/architecture-and-privacy.md) for the 
 
 ## Verification
 
-**Verified on December 22, 2026:** production build, typechecking, npm audit (0 known vulnerabilities), and all 16 tests passed in [GitHub Actions](https://github.com/nanibot1/nanibot1-healthcare-translation-app/actions/runs/51013603976). See the [verification record](docs/verification.md) for test scope, synthetic credential scan and screenshots.
+**Verified on December 22, 2026:** production build, typechecking, npm audit (0 known vulnerabilities), and all 16 tests passed in [GitHub Actions](https://github.com/jihongcha/nanibot1-healthcare-translation-app/actions/runs/51013603976). See the [verification record](docs/verification.md) for test scope, synthetic credential scan and screenshots.
 
 ```bash
 cd healthcare-translator
@@ -64,7 +64,7 @@ npm run test:e2e
 npm audit --audit-level=low
 ```
 
-Browser tests use isolated production servers, fictional content, an ephemeral test code, and mock or denied provider requests. They do not use real medical information, live credentials or an actual hardware microphone. For full CI results see [GitHub Actions](https://github.com/nanibot1/nanibot1-healthcare-translation-app/actions). Build tooling may collect telemetry unless disabled; set `NEXT_TELEMETRY_DISABLED=1` in your shell/CI to opt out. The application has no intentional analytics or persistent conversation storage.
+Browser tests use isolated production servers, fictional content, an ephemeral test code, and mock or denied provider requests. They do not use real medical information, live credentials or an actual hardware microphone. For full CI results see [GitHub Actions](https://github.com/jihongcha/nanibot1-healthcare-translation-app/actions). Build tooling may collect telemetry unless disabled; set `NEXT_TELEMETRY_DISABLED=1` in your shell/CI to opt out. The application has no intentional analytics or persistent conversation storage.
 
 ## Repository structure
 
