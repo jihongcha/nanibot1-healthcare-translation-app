@@ -33,3 +33,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Local security exclusions
+.env.*
+!.env.example
+!.env.sample
+*.key
+node_modules/
+.next/
