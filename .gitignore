@@ -1,0 +1,19 @@
+# Never commit local secrets, credentials, or deployment metadata.
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.vercel/
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store

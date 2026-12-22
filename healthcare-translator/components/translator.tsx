@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { translateText } from "@/lib/translate"
+import { MAX_DEMO_TEXT_LENGTH, redactDemoText } from "@/lib/demo-text"
 import { LanguageSelector } from "@/components/language-selector"
 import { TranscriptView } from "@/components/transcript-view"
 import { AudioControls } from "@/components/audio-controls"
@@ -23,6 +24,8 @@ type Message = {
 export function Translator() {
   const [sourceLanguage, setSourceLanguage] = useState("en-US")
   const [targetLanguage, setTargetLanguage] = useState("es-ES")
+  const [acknowledged, setAcknowledged] = useState(false)
+  const [accessCode, setAccessCode] = useState("")
   const [isListening, setIsListening] = useState(false)
   const [transcript, setTranscript] = useState("")
   const [translation, setTranslation] = useState("")
@@ -32,251 +35,247 @@ export function Translator() {
   const [error, setError] = useState<string | null>(null)
   const recognitionRef = useRef<any>(null)
   const synthRef = useRef<SpeechSynthesis | null>(null)
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null)
+  const activeRef = useRef(false)
+  const generationRef = useRef(0)
+  const pendingRef = useRef<symbol | null>(null)
+  const playbackGenerationRef = useRef(0)
 
-  // Clear error after 5 seconds
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => {
-        setError(null)
-      }, 5000)
-
-      return () => clearTimeout(timer)
-    }
-  }, [error])
-
-  useEffect(() => {
-    let SpeechRecognition: any =
-      typeof window !== "undefined" && (window.SpeechRecognition || (window as any).webkitSpeechRecognition)
-
-    if (typeof window !== "undefined") {
-      if (window.SpeechRecognition || (window as any).webkitSpeechRecognition) {
-        SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition
-        recognitionRef.current = new SpeechRecognition()
-      }
-
-      synthRef.current = window.speechSynthesis
-      utteranceRef.current = new SpeechSynthesisUtterance()
-    }
-
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop()
-      }
-      if (synthRef.current && utteranceRef.current) {
-        synthRef.current.cancel()
-      }
+  const stopRecording = useCallback(() => {
+    activeRef.current = false
+    setIsListening(false)
+    try {
+      recognitionRef.current?.abort()
+    } catch {
+      // Recognition may already be stopped.
     }
   }, [])
 
-  useEffect(() => {
-    if (!recognitionRef.current) return
-
-    recognitionRef.current.continuous = true
-    recognitionRef.current.interimResults = true
-    recognitionRef.current.lang = sourceLanguage
-
-    recognitionRef.current.onresult = (event: any) => {
-      let interimTranscript = ""
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript
-        if (event.results[i].isFinal) {
-          setTranscript(transcript)
-          handleTranslation(transcript)
-        } else {
-          interimTranscript += transcript
-          setTranscript(interimTranscript)
-        }
-      }
-    }
-
-    recognitionRef.current.onerror = (event: any) => {
-      console.error("Speech recognition error", event.error)
-
-      if (event.error === "not-allowed") {
-        setTranscript("Microphone access denied. Please allow microphone access in your browser settings.")
-        setError("Microphone access denied. Please allow microphone access in your browser settings.")
-      } else if (event.error === "network") {
-        setTranscript("Network error. Please check your internet connection.")
-        setError("Network error. Please check your internet connection.")
-      } else {
-        setTranscript(`Speech recognition error: ${event.error}. Please try again.`)
-        setError(`Speech recognition error: ${event.error}. Please try again.`)
-      }
-
-      setIsListening(false)
-    }
-
-    recognitionRef.current.onend = () => {
-      if (isListening) {
-        recognitionRef.current?.start()
-      }
-    }
-  }, [sourceLanguage, isListening])
-
-  const toggleListening = () => {
-    if (!recognitionRef.current) {
-      alert("Speech recognition is not supported in your browser.")
-      return
-    }
-
-    if (isListening) {
-      recognitionRef.current.stop()
-      setIsListening(false)
-    } else {
-      setTranscript("")
-      setTranslation("")
-      recognitionRef.current.start()
-      setIsListening(true)
-    }
-  }
-
-  // Clear conversation data when leaving/refreshing the page
-  useEffect(() => {
-    const handleBeforeUnload = () => {
-      // Clear local state
-      setMessages([])
-      setTranscript("")
-      setTranslation("")
-
-      // Stop any ongoing processes
-      if (recognitionRef.current) {
-        recognitionRef.current.stop()
-      }
-      if (synthRef.current) {
-        synthRef.current.cancel()
-      }
-    }
-
-    window.addEventListener("beforeunload", handleBeforeUnload)
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload)
-      handleBeforeUnload()
-    }
-  }, [])
-
-  // Sanitize input text to remove any potential sensitive information
-  const sanitizeText = useCallback((text: string): string => {
-    // Remove common patterns that might contain sensitive information
-    return text
-      .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[SSN REMOVED]") // Social Security Numbers
-      .replace(/\b\d{10,}\b/g, "[ID REMOVED]") // Medical Record Numbers or long ID numbers
-      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[EMAIL REMOVED]") // Email addresses
-      .replace(/\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g, "[PHONE REMOVED]") // Phone numbers
-  }, [])
-
-  // Clear all conversation history
-  const clearHistory = useCallback(() => {
-    setMessages([])
-    setTranscript("")
-    setTranslation("")
-    if (synthRef.current) {
-      synthRef.current.cancel()
-    }
+  const stopPlayback = useCallback(() => {
+    playbackGenerationRef.current += 1
+    synthRef.current?.cancel()
     setIsSpeaking(false)
   }, [])
 
-  // Update handleTranslation to use sanitizeText
-  const handleTranslation = async (text: string) => {
-    if (!text.trim()) return
+  const clearHistory = useCallback(() => {
+    // An in-flight response must not restore data after the user clears it.
+    generationRef.current += 1
+    pendingRef.current = null
+    stopRecording()
+    stopPlayback()
+    setIsTranslating(false)
+    setMessages([])
+    setTranscript("")
+    setTranslation("")
+    setError(null)
+  }, [stopRecording, stopPlayback])
 
-    // Sanitize the input text
-    const sanitizedText = sanitizeText(text)
+  useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(null), 8000)
+    return () => clearTimeout(timer)
+  }, [error])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (Recognition) recognitionRef.current = new Recognition()
+    synthRef.current = window.speechSynthesis ?? null
+
+    const discardOnExit = () => {
+      activeRef.current = false
+      generationRef.current += 1
+      pendingRef.current = null
+      playbackGenerationRef.current += 1
+      try { recognitionRef.current?.abort() } catch { /* already stopped */ }
+      synthRef.current?.cancel()
+    }
+    window.addEventListener("pagehide", discardOnExit)
+    return () => {
+      window.removeEventListener("pagehide", discardOnExit)
+      discardOnExit()
+      recognitionRef.current = null
+      synthRef.current = null
+    }
+  }, [])
+
+  const handlePlayTranslation = useCallback((text: string, language: string) => {
+    if (!synthRef.current || text.startsWith("[Translation error:")) return
+    const playbackGeneration = ++playbackGenerationRef.current
+    synthRef.current.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = language
+    utterance.onstart = () => {
+      if (playbackGenerationRef.current === playbackGeneration) setIsSpeaking(true)
+    }
+    utterance.onend = () => {
+      if (playbackGenerationRef.current === playbackGeneration) setIsSpeaking(false)
+    }
+    utterance.onerror = () => {
+      if (playbackGenerationRef.current !== playbackGeneration) return
+      setError("Speech playback failed. Please try again.")
+      setIsSpeaking(false)
+    }
+    synthRef.current.speak(utterance)
+  }, [])
+
+  const handleTranslation = useCallback(async (text: string) => {
+    if (!acknowledged || accessCode.length < 16 || pendingRef.current) return
+    const sanitizedText = redactDemoText(text.trim())
+    if (!sanitizedText || sanitizedText.length > MAX_DEMO_TEXT_LENGTH) {
+      setError("Please use a shorter fictional example.")
+      return
+    }
+    const request = Symbol()
+    const generation = generationRef.current
+    pendingRef.current = request
     setIsTranslating(true)
 
     try {
-      const translatedText = await translateText(sanitizedText, sourceLanguage, targetLanguage)
-      setTranslation(translatedText)
-
-      if (!translatedText.startsWith("[Translation error]")) {
-        const newMessage: Message = {
-          id: Date.now().toString(),
-          text: sanitizedText, // Store sanitized version
-          translation: translatedText,
-          sourceLanguage,
-          targetLanguage,
-          timestamp: new Date(),
-        }
-
-        setMessages((prev) => [newMessage, ...prev])
-
-        // Set up speech synthesis
-        if (utteranceRef.current && synthRef.current) {
-          utteranceRef.current.text = translatedText
-          utteranceRef.current.lang = targetLanguage
-          utteranceRef.current.onstart = () => setIsSpeaking(true)
-          utteranceRef.current.onend = () => setIsSpeaking(false)
-          utteranceRef.current.onerror = (event) => {
-            console.error("Speech synthesis error:", event)
-            setError("Error generating speech. Please try again.")
-            setIsSpeaking(false)
-          }
-          synthRef.current.speak(utteranceRef.current)
-        }
-      } else {
-        const newMessage: Message = {
-          id: Date.now().toString(),
-          text,
-          translation: translatedText,
-          sourceLanguage,
-          targetLanguage,
-          timestamp: new Date(),
-          error: true,
-        }
-
-        setMessages((prev) => [newMessage, ...prev])
-        setError("Translation failed. Please try again.")
+      const result = await translateText(sanitizedText, sourceLanguage, targetLanguage, accessCode)
+      if (generation !== generationRef.current || pendingRef.current !== request) return
+      if (result.startsWith("[Translation error:")) {
+        stopRecording()
+        setTranslation("")
+        setError(result.slice("[Translation error: ".length, -1))
+        return
       }
-    } catch (error) {
-      console.error("Translation error:", error)
-      const errorMessage: Message = {
-        id: Date.now().toString(),
-        text,
-        translation: "An error occurred during translation. Please try again.",
+      setTranslation(result)
+      const newMessage: Message = {
+        id: crypto.randomUUID(),
+        text: sanitizedText,
+        translation: result,
         sourceLanguage,
         targetLanguage,
         timestamp: new Date(),
-        error: true,
       }
-
-      setMessages((prev) => [errorMessage, ...prev])
-      setTranslation("An error occurred during translation. Please try again.")
-      setError("An error occurred during translation. Please try again.")
+      // Keep only the last 20 messages in this page's memory.
+      setMessages((prev) => [newMessage, ...prev].slice(0, 20))
+      stopRecording()
+      handlePlayTranslation(result, targetLanguage)
+    } catch {
+      if (generation !== generationRef.current || pendingRef.current !== request) return
+      stopRecording()
+      setTranslation("")
+      setError("Translation failed. Please try again.")
     } finally {
-      setIsTranslating(false)
+      if (pendingRef.current === request) {
+        pendingRef.current = null
+        setIsTranslating(false)
+      }
     }
+  }, [acknowledged, accessCode, sourceLanguage, targetLanguage, handlePlayTranslation, stopRecording])
+
+  useEffect(() => {
+    const recognition = recognitionRef.current
+    if (!recognition) return
+    recognition.continuous = false
+    recognition.interimResults = true
+    recognition.lang = sourceLanguage
+    recognition.onresult = (event: any) => {
+      if (!activeRef.current) return
+      let interim = ""
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const text = String(event.results[i][0].transcript ?? "")
+        if (event.results[i].isFinal) {
+          setTranscript(redactDemoText(text).slice(0, MAX_DEMO_TEXT_LENGTH))
+          void handleTranslation(text)
+        } else {
+          interim += text
+          setTranscript(redactDemoText(interim).slice(0, MAX_DEMO_TEXT_LENGTH))
+        }
+      }
+    }
+    recognition.onerror = (event: any) => {
+      // Do not log events containing user speech or provider details.
+      if (!activeRef.current) return
+      activeRef.current = false
+      setIsListening(false)
+      setError(event.error === "not-allowed" ? "Microphone access denied." : "Speech recognition failed. Please try again.")
+    }
+    recognition.onend = () => {
+      activeRef.current = false
+      setIsListening(false)
+    }
+    return () => {
+      recognition.onresult = null
+      recognition.onerror = null
+      recognition.onend = null
+    }
+  }, [sourceLanguage, handleTranslation])
+
+  const toggleListening = () => {
+    if (isListening) {
+      stopRecording()
+      return
+    }
+    if (!acknowledged || accessCode.length < 16) {
+      setError("Acknowledge the privacy notice and enter the owner's demo access code first.")
+      return
+    }
+    if (!recognitionRef.current) {
+      setError("Speech recognition is not supported in this browser.")
+      return
+    }
+    setTranscript("")
+    setTranslation("")
+    try {
+      recognitionRef.current.start()
+      activeRef.current = true
+      setIsListening(true)
+    } catch {
+      activeRef.current = false
+      setError("Could not start recording. Please try again.")
+    }
+  }
+
+  const changeLanguage = (setter: (value: string) => void, value: string) => {
+    generationRef.current += 1
+    pendingRef.current = null
+    stopRecording()
+    stopPlayback()
+    setIsTranslating(false)
+    setTranscript("")
+    setTranslation("")
+    setter(value)
   }
 
   const swapLanguages = () => {
-    setSourceLanguage(targetLanguage)
+    changeLanguage(setSourceLanguage, targetLanguage)
     setTargetLanguage(sourceLanguage)
-    setTranscript("")
-    setTranslation("")
-  }
-
-  const handlePlayTranslation = (text: string, language: string) => {
-    if (synthRef.current && utteranceRef.current) {
-      // Cancel any ongoing speech
-      synthRef.current.cancel()
-
-      // Set up new utterance
-      utteranceRef.current.text = text
-      utteranceRef.current.lang = language
-      utteranceRef.current.onstart = () => setIsSpeaking(true)
-      utteranceRef.current.onend = () => setIsSpeaking(false)
-      utteranceRef.current.onerror = (event) => {
-        console.error("Speech synthesis error:", event)
-        setError("Error generating speech. Please try again.")
-        setIsSpeaking(false)
-      }
-
-      // Speak the translation
-      synthRef.current.speak(utteranceRef.current)
-    }
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <Card className="border-blue-200/50 dark:border-blue-900/50 bg-white/80 dark:bg-slate-950/80">
+        <CardContent className="p-4 sm:p-6 space-y-3">
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(event) => {
+                setAcknowledged(event.target.checked)
+                if (!event.target.checked) clearHistory()
+              }}
+              className="mt-1 h-4 w-4"
+            />
+            <span>I understand that this is a demonstration and will use fictional examples only.</span>
+          </label>
+          <div className="space-y-1">
+            <label htmlFor="demo-access-code" className="block text-sm font-medium">Demo access code</label>
+            <input
+              id="demo-access-code"
+              type="password"
+              autoComplete="off"
+              maxLength={256}
+              value={accessCode}
+              disabled={isListening || isTranslating}
+              onChange={(event) => setAccessCode(event.target.value)}
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+            />
+            <p className="text-xs text-muted-foreground">Live translation requires a code from the project owner. It is not saved by this app.</p>
+          </div>
+        </CardContent>
+      </Card>
       {error && (
         <Alert variant="destructive" className="mb-2 animate-in fade-in zoom-in duration-300 shadow-lg">
           <AlertCircle className="h-4 w-4" />
@@ -291,12 +290,12 @@ export function Translator() {
             <LanguageSelector
               sourceLanguage={sourceLanguage}
               targetLanguage={targetLanguage}
-              onSourceLanguageChange={setSourceLanguage}
-              onTargetLanguageChange={setTargetLanguage}
+              onSourceLanguageChange={(value) => changeLanguage(setSourceLanguage, value)}
+              onTargetLanguageChange={(value) => changeLanguage(setTargetLanguage, value)}
               onSwapLanguages={swapLanguages}
             />
 
-            {messages.length > 0 && (
+            {(messages.length > 0 || transcript || translation || isListening || isTranslating) && (
               <Button
                 variant="outline"
                 size="sm"
@@ -317,6 +316,7 @@ export function Translator() {
                 </h3>
                 <Button
                   onClick={toggleListening}
+                  disabled={!isListening && (!acknowledged || accessCode.length < 16)}
                   variant={isListening ? "destructive" : "default"}
                   size="sm"
                   className={`transition-all duration-200 shadow-lg ${
@@ -349,16 +349,11 @@ export function Translator() {
                   <span className="text-slate-400 dark:text-slate-500">Translation will appear here...</span>
                 )}
               </div>
-              {translation && !translation.startsWith("[Translation error]") && (
+              {translation && !translation.startsWith("[Translation error:") && (
                 <AudioControls
                   isPlaying={isSpeaking}
                   onPlay={() => handlePlayTranslation(translation, targetLanguage)}
-                  onPause={() => {
-                    if (synthRef.current) {
-                      synthRef.current.cancel()
-                      setIsSpeaking(false)
-                    }
-                  }}
+                  onPause={stopPlayback}
                   className="w-full sm:w-auto shadow-lg"
                 />
               )}
@@ -371,12 +366,7 @@ export function Translator() {
         messages={messages}
         onPlayTranslation={(text, language) => handlePlayTranslation(text, language)}
         isPlaying={isSpeaking}
-        onPause={() => {
-          if (synthRef.current) {
-            synthRef.current.cancel()
-            setIsSpeaking(false)
-          }
-        }}
+        onPause={stopPlayback}
       />
     </div>
   )

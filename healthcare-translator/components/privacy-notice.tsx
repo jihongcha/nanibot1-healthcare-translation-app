@@ -8,13 +8,14 @@ export function PrivacyNotice() {
       <AlertTitle className="text-blue-800 dark:text-blue-300">Privacy Notice</AlertTitle>
       <AlertDescription className="mt-2 text-sm text-blue-700 dark:text-blue-200">
         <p className="mb-2">
-          This application is for demonstration purposes only. Please be aware of the following privacy considerations:
+          This is a student demonstration, not a clinical tool. Use fictional conversations only.
         </p>
         <ul className="list-disc pl-4 space-y-1 marker:text-blue-600 dark:marker:text-blue-400">
-          <li>Do not share sensitive patient information or personal health data</li>
-          <li>Conversations are stored temporarily in your browser and cleared when you leave</li>
-          <li>Audio recordings are processed locally and not stored permanently</li>
-          <li>Translations are processed securely but should not contain identifiable patient information</li>
+          <li>Do not enter real patient information, names, identifiers, or medical records. Pattern-based redaction is incomplete.</li>
+          <li>Microphone audio may be processed by your browser's speech-recognition service before redaction.</li>
+          <li>When live translation is enabled, redacted text is sent to Groq. Browser speech playback may also use remote voices. The optional ElevenLabs service, if used, receives text.</li>
+          <li>Conversation history is held in page memory; Clear History stops recording/playback and clears local state. External services may retain data under their own policies.</li>
+          <li>AI translations can be inaccurate. Do not use them for medical decisions or as a substitute for a qualified interpreter.</li>
         </ul>
       </AlertDescription>
     </Alert>

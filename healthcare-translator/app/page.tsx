@@ -15,7 +15,7 @@ export default function Home() {
             </h1>
           </div>
           <p className="text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-200 fill-mode-forwards">
-            Breaking language barriers in healthcare with real-time AI-powered translation
+            Student prototype exploring multilingual healthcare communication with fictional conversations
           </p>
         </div>
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300 fill-mode-forwards">

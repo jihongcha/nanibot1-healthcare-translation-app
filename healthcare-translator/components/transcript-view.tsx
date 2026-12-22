@@ -44,14 +44,14 @@ export function TranscriptView({ messages, onPlayTranslation, isPlaying, onPause
                   </p>
                   <p
                     className={
-                      message.translation.startsWith("[Translation error]")
+                      message.translation.startsWith("[Translation error:")
                         ? "text-red-500"
                         : "text-slate-700 dark:text-slate-300"
                     }
                   >
                     {message.translation}
                   </p>
-                  {!message.translation.startsWith("[Translation error]") && (
+                  {!message.translation.startsWith("[Translation error:") && (
                     <AudioControls
                       isPlaying={isPlaying}
                       onPlay={() => onPlayTranslation(message.translation, message.targetLanguage)}

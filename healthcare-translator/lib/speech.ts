@@ -1,6 +1,7 @@
 "use server"
 
-import { ElevenLabsClient } from "elevenlabs"
+import { isDemoLanguage, validateDemoText } from "@/lib/demo-text"
+import { authorizeDemoRequest } from "@/lib/server-guard"
 
 // Map language codes to ElevenLabs voice IDs and names
 const voiceMap: Record<string, { id: string; name: string }> = {
@@ -16,53 +17,42 @@ const voiceMap: Record<string, { id: string; name: string }> = {
   "pt-BR": { id: "Lya44tZNxG4q6wVu3mGZ", name: "Clara" },
 }
 
-// Default voice if language not found
-const defaultVoice = {
-  id: "21m00Tcm4TlvDq8ikWAM",
-  name: "Rachel",
-}
+// Optional server action; the current UI uses browser speech synthesis.
+export async function generateSpeech(text: string, language: string, accessCode: string): Promise<string> {
+  const sanitizedText = validateDemoText(text)
+  if (!sanitizedText || !isDemoLanguage(language)) {
+    throw new Error("Use a supported language and a short fictional example.")
+  }
+  const denied = await authorizeDemoRequest("speech", accessCode)
+  if (denied) throw new Error(denied)
 
-export async function generateSpeech(text: string, language: string): Promise<string> {
+  const apiKey = process.env.ELEVENLABS_API_KEY
+  if (!apiKey) throw new Error("Speech service is not configured.")
+
   try {
-    const apiKey = process.env.ELEVENLABS_API_KEY
-
-    if (!apiKey) {
-      console.error("Missing ELEVENLABS_API_KEY environment variable")
-      throw new Error("Text-to-speech service configuration error")
+    const voice = voiceMap[language]
+    const response = await fetch(
+      "https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voice.id) + "?output_format=mp3_44100_128",
+      {
+        method: "POST",
+        headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({
+          text: sanitizedText,
+          model_id: "eleven_multilingual_v2",
+          voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+        }),
+      }
+    )
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) {
+      throw new Error("Unavailable")
     }
-
-    // Initialize the Voice with the API key
-    const voice = new ElevenLabsClient({
-      apiKey: apiKey,
-    })
-
-    // Select voice based on language or use default
-    const selectedVoice = voiceMap[language] || defaultVoice
-
-    // Generate audio using the ElevenLabs API
-    const audioBuffer = await voice.textToSpeech(selectedVoice.id, text, {
-      model_id: "eleven_multilingual_v2", // Use multilingual model for better language support
-      voice_settings: {
-        stability: 0.5,
-        similarity_boost: 0.75,
-        style: 0.5, // Balanced between natural and emotive speech
-        use_speaker_boost: true,
-      },
-    })
-
-    // Convert audio buffer to base64 data URL
-    const base64Audio = Buffer.from(audioBuffer).toString("base64")
-    const audioUrl = `data:audio/mpeg;base64,${base64Audio}`
-
-    return audioUrl
-  } catch (error) {
-    console.error("Error generating speech:", error)
-
-    // Provide more detailed error information
-    if (error instanceof Error) {
-      throw new Error(`Speech generation failed: ${error.message}`)
-    }
-    throw new Error("Speech generation failed")
+    const audio = await response.arrayBuffer()
+    if (audio.byteLength === 0 || audio.byteLength > 5_000_000) throw new Error("Invalid audio")
+    return "data:audio/mpeg;base64," + Buffer.from(audio).toString("base64")
+  } catch {
+    // Do not log request text, upstream errors, or credentials.
+    throw new Error("Speech service is temporarily unavailable.")
   }
 }
-
