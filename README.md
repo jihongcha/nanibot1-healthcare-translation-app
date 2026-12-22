@@ -8,6 +8,8 @@ The portfolio demonstrates a multilingual interface, optional guarded server-sid
 
 The default experience runs without API credentials. Select source and target languages, choose a fixed fictional phrase, and show its illustrative translation. No microphone or external translation provider is used in sample mode. The phrase library includes three simple examples across ten language selections. The word "offline" refers to provider-free samples loaded from the app, not a claim that the hosted site operates without an internet connection.
 
+[Desktop demo preview](docs/previews/offline-desktop.png) · [Mobile demo preview](docs/previews/offline-mobile.png)
+
 An owner-enabled live mode supports typed input and optional browser speech recognition, a review-before-submit flow, Groq text translation and explicit speech playback. It requires owner-issued authorization and **must remain limited to fictional, non-sensitive inputs**. Provider output and sample phrases are not clinically validated.
 
 ## Run locally
@@ -48,6 +50,8 @@ No ElevenLabs key is necessary. Its previously unused action is archived, not ac
 See [architecture and privacy review](docs/architecture-and-privacy.md) for the data flow, changes, risks and limitations. Do **not** use real patient information, sensitive recordings, names or identifiers. The system is not compliant or certified merely because it has privacy safeguards.
 
 ## Verification
+
+**Verified on December 22, 2026:** production build, typechecking, npm audit (0 known vulnerabilities), and all 16 tests passed in [GitHub Actions](https://github.com/nanibot1/nanibot1-healthcare-translation-app/actions/runs/51013603976). See the [verification record](docs/verification.md) for test scope, synthetic credential scan and screenshots.
 
 ```bash
 cd healthcare-translator
