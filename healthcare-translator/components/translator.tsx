@@ -225,7 +225,7 @@ export function Translator({ liveEnabled }: { liveEnabled: boolean }) {
         </CardContent>
       </Card>
 
-      {error && <Alert variant="destructive" role="alert">
+      {error && <Alert variant="destructive" role="alert" data-testid="translation-error">
         <AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription>
       </Alert>}
 

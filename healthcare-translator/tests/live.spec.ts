@@ -19,7 +19,7 @@ test("live mode is gated; a wrong code is denied by the production server", asyn
   await page.getByLabel("Demo access code").fill(wrongCode)
   await page.getByLabel("Fictional text (review before sending)").fill("Fictional sample")
   await page.getByRole("button",{name:"Translate fictional text"}).click()
-  await expect(page.getByRole("alert")).toContainText("Access denied")
+  await expect(page.getByTestId("translation-error")).toContainText("Access denied")
   await expect(page.getByText("Conversation History",{exact:true})).toHaveCount(0)
   await page.getByRole("checkbox").uncheck()
   await expect(page.getByLabel("Demo access code")).toHaveValue("")
@@ -46,7 +46,7 @@ test("clear invalidates an in-flight request and erases local text and code", as
   await expect(page.getByLabel("Demo access code")).toHaveValue("")
   await expect(page.getByTestId("translation")).toHaveText("Translation will appear here.")
   await expect(page.getByText("Conversation History",{exact:true})).toHaveCount(0)
-  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByTestId("translation-error")).toHaveCount(0)
 })
 
 test("speech input is explicit, and final recognition does not auto-submit", async ({page}) => {
