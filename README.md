@@ -1,55 +1,77 @@
 # Healthcare Translation App
 
-A student-built prototype exploring how AI translation and speech interfaces could help communicate across languages. The application uses **fictional demonstrations only**. It is not a clinical product, a medical interpreter, or a validated healthcare system.
+A student-built prototype exploring multilingual communication and human review of AI-assisted translation in healthcare settings. **Fictional demonstration only.** This is not a clinical product, a certified interpreter, or a validated medical translation system.
 
-## Features
+The portfolio demonstrates a multilingual interface, optional guarded server-side AI translation, data minimization, privacy-aware interaction design, and automated verification. It is a healthcare technology project rather than a clinical outcomes analysis.
 
-- Browser speech recognition and playback with support for ten language selections. Record one utterance at a time to avoid automatic request loops and speech-playback feedback.
-- Optional Groq-powered text translation.
-- Temporary, in-memory conversation history with a Clear History control.
-- Optional ElevenLabs server action for speech generation; the current interface uses browser speech synthesis instead.
+## Try the demo
 
-## Privacy and security
+The default experience runs without API credentials. Select source and target languages, choose a fixed fictional phrase, and show its illustrative translation. No microphone or external translation provider is used in sample mode. The phrase library includes three simple examples across ten language selections. The word "offline" refers to provider-free samples loaded from the app, not a claim that the hosted site operates without an internet connection.
 
-- Do not enter real patient information or other identifiable or confidential data.
-- Browser speech recognition and some browser speech voices can involve external providers. Redaction happens after recognition; it cannot protect the original audio or guarantee de-identification.
-- Common identifier patterns are redacted again on the server before sending text to Groq or optional ElevenLabs. Names, dates, addresses, and other information may survive these checks.
-- The app does not maintain a server-side conversation cache or intentionally log inputs, outputs, secrets, or upstream error bodies. Conversation history is limited to 20 messages in page memory. Clearing it stops local recording/playback and prevents pending responses from restoring history. It does not withdraw data already sent to an external service.
-- Provider processing and retention depend on the provider's policies and configuration. No clinical accuracy, regulatory compliance, or confidentiality guarantee is claimed.
-- Live provider actions are disabled by default. When explicitly enabled, both actions require an owner-issued shared demo access code, a configured exact request origin, supported languages, and bounded text. The code is passed to the server and is not stored by the client.
-- The server applies request timeouts and conservative per-process limits (40 authorization attempts, 15 translations, and 5 optional speech requests per minute). These are not distributed limits or individual user accounts. Before any public deployment, use platform-level access controls, distributed rate limiting, and provider spending limits.
+An owner-enabled live mode supports typed input and optional browser speech recognition, a review-before-submit flow, Groq text translation and explicit speech playback. It requires owner-issued authorization and **must remain limited to fictional, non-sensitive inputs**. Provider output and sample phrases are not clinically validated.
 
-## Local setup
+## Run locally
 
-The application is in `healthcare-translator/`.
+Use Node.js 24 LTS (the tested release is specified in `healthcare-translator/.nvmrc`). From the repository root:
 
 ```bash
 cd healthcare-translator
-npm install
-cp .env.example .env.local
+npm ci
 npm run dev
 ```
 
-For Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`.
+Open `http://localhost:3000`. No environment file is needed for sample mode.
 
-For a private fictional-data demonstration, set the following in `.env.local` or your host's secret manager:
+### Optional private live demonstration
+
+Copy `.env.example` to `.env.local` (PowerShell: `Copy-Item .env.example .env.local`). Only enable live calls for a controlled, private demonstration:
 
 | Variable | Purpose |
-| --- | --- |
-| `ENABLE_EXTERNAL_AI` | Set to `true` only when intentionally enabling provider calls. Defaults to disabled. |
-| `APP_URL` | Exact app origin (for example `http://localhost:3000` during development). |
-| `DEMO_ACCESS_CODE` | Strong, randomly generated owner-issued access code, 16–256 characters. Never use an API key as this code. |
-| `GROQ_API_KEY` | Server-side translation credential. |
-| `GROQ_MODEL` | Configurable model ID; default `openai/gpt-oss-20b`. Confirm availability with your provider. |
-| `ELEVENLABS_API_KEY` | Optional server-side speech credential. Not needed for browser playback. |
+|---|---|
+| `ENABLE_EXTERNAL_AI` | Defaults to false; set true only intentionally |
+| `APP_URL` | Exact app origin, e.g. `http://localhost:3000`; HTTPS except loopback |
+| `DEMO_ACCESS_CODE` | Unique random owner-issued code, 16–256 characters; do not use a provider key |
+| `GROQ_API_KEY` | Server-side provider credential, never expose it to the browser |
+| `GROQ_MODEL` | Optional model ID; default `openai/gpt-oss-20b`; confirm availability |
 
-Leave all real credentials out of Git, and never prefix credentials with `NEXT_PUBLIC_`. The example file contains no credentials.
+No ElevenLabs key is necessary. Its previously unused action is archived, not active. Keep secrets out of Git and use a deployment secret manager; do not prefix credentials with `NEXT_PUBLIC_`. The code is held in browser memory and transferred only with a live server request.
 
-## Deployment readiness
+## Technical design
 
-This historical project uses Next.js 14. The package is pinned to 14.2.35 as an interim patch, but the 14.x line is no longer supported. Upgrade to the current patched, supported Next.js and React versions, review all dependency advisories, run the production build and browser tests, and configure platform-level protection before enabling a publicly hosted live service. The current changes do not establish clinical or production readiness.
+- Next.js App Router / React / TypeScript, updated to **Next.js 16.5.3, React 19.3.1 and Node 24**.
+- Fixed local sample phrase library; optional server-only Groq REST call.
+- Explicit consent, review and submission; no automatic provider call or speech playback.
+- Temporary conversation state, capped at 20 messages; clear/history exit handling invalidates pending responses.
+- Exact-origin validation, shared-code authorization, bounded requests and responses, process-local rate limits; masking of common identifier patterns on client and server.
+- Exact dependency versions and npm lockfile; automated dependency audit, typechecking, production build and browser tests.
 
-References:
-- [Next.js support policy](https://nextjs.org/support-policy)
-- [Groq model deprecations](https://console.groq.com/docs/deprecations)
-- [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)
+See [architecture and privacy review](docs/architecture-and-privacy.md) for the data flow, changes, risks and limitations. Do **not** use real patient information, sensitive recordings, names or identifiers. The system is not compliant or certified merely because it has privacy safeguards.
+
+## Verification
+
+```bash
+cd healthcare-translator
+npm ci
+npm run typecheck
+npm run build
+npm test
+npx playwright install chromium
+npm run test:e2e
+npm audit --audit-level=low
+```
+
+Browser tests use isolated production servers, fictional content, an ephemeral test code, and mock or denied provider requests. They do not use real medical information, live credentials or an actual hardware microphone. For full CI results see [GitHub Actions](https://github.com/nanibot1/nanibot1-healthcare-translation-app/actions). Build tooling may collect telemetry unless disabled; set `NEXT_TELEMETRY_DISABLED=1` in your shell/CI to opt out. The application has no intentional analytics or persistent conversation storage.
+
+## Repository structure
+
+| Location | Description |
+|---|---|
+| [healthcare-translator/app](healthcare-translator/app) | Next.js page and shared styling |
+| [healthcare-translator/components](healthcare-translator/components) | Sample/live interface and privacy notice |
+| [healthcare-translator/lib](healthcare-translator/lib) | Fixtures, input masking, server policy and provider adapter |
+| [healthcare-translator/tests](healthcare-translator/tests) | Privacy unit tests and browser flow tests |
+| [docs/](docs/) | Architecture and audit notes |
+| [legacy/](legacy/) | Preserved inactive source; not part of the build |
+| [.github/workflows/](.github/workflows/) | Reproducible CI validation |
+
+**Deployment:** The source update does not deploy or enable a provider. If your host automatically deploys from Git, set its root directory to `healthcare-translator`, confirm the correct Node.js version, and keep `ENABLE_EXTERNAL_AI=false` for a public portfolio. Use platform-level access control and distributed limits for any private live experiment.

@@ -3,15 +3,17 @@ import { formatDistanceToNow } from "date-fns"
 import { MessageSquare } from "lucide-react"
 import { AudioControls } from "./audio-controls"
 import { getLanguageName } from "@/lib/utils"
+import type { Message } from "@/types/message"
 
 interface TranscriptViewProps {
-  messages: any[] // Replace 'any' with a more specific type if possible
+  messages: Message[]
+  allowPlayback: boolean
   onPlayTranslation: (translation: string, targetLanguage: string) => void
   isPlaying: boolean
   onPause: () => void
 }
 
-export function TranscriptView({ messages, onPlayTranslation, isPlaying, onPause }: TranscriptViewProps) {
+export function TranscriptView({ messages, onPlayTranslation, isPlaying, onPause, allowPlayback }: TranscriptViewProps) {
   if (messages.length === 0) {
     return null
   }
@@ -36,13 +38,13 @@ export function TranscriptView({ messages, onPlayTranslation, isPlaying, onPause
                   <p className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 mb-2">
                     Original ({getLanguageName(message.sourceLanguage)})
                   </p>
-                  <p className="text-slate-700 dark:text-slate-300">{message.text}</p>
+                  <p lang={message.sourceLanguage} dir="auto" className="text-slate-700 dark:text-slate-300">{message.text}</p>
                 </div>
                 <div className="bg-white/80 dark:bg-slate-900/80 rounded-lg p-4 shadow-lg transition-all hover:bg-white/95 dark:hover:bg-slate-900/95">
                   <p className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 mb-2">
                     Translation ({getLanguageName(message.targetLanguage)})
                   </p>
-                  <p
+                  <p lang={message.targetLanguage} dir="auto"
                     className={
                       message.translation.startsWith("[Translation error:")
                         ? "text-red-500"
@@ -51,7 +53,7 @@ export function TranscriptView({ messages, onPlayTranslation, isPlaying, onPause
                   >
                     {message.translation}
                   </p>
-                  {!message.translation.startsWith("[Translation error:") && (
+                  {allowPlayback && (
                     <AudioControls
                       isPlaying={isPlaying}
                       onPlay={() => onPlayTranslation(message.translation, message.targetLanguage)}

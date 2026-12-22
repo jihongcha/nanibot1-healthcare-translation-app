@@ -1,0 +1,58 @@
+name: Validate healthcare translation prototype
+on:
+  push:
+    branches: [main, phase-3a-validation]
+    paths:
+      - 'healthcare-translator/**'
+      - '.github/workflows/validation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'healthcare-translator/**'
+      - '.github/workflows/validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: healthcare-translator
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ENABLE_EXTERNAL_AI: 'false'
+      APP_URL: ''
+      DEMO_ACCESS_CODE: ''
+      GROQ_API_KEY: ''
+      GROQ_MODEL: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: healthcare-translator/.nvmrc
+          cache: npm
+          cache-dependency-path: healthcare-translator/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check known dependency vulnerabilities
+        run: npm audit --audit-level=low
+      - name: Typecheck and build
+        run: |
+          npm run typecheck
+          npm run build
+      - name: Install isolated Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Unit and production-browser tests (fictional data only)
+        run: npm run test:all
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: offline-demo-previews
+          path: healthcare-translator/test-results/**/offline-*.png
+          retention-days: 14
+          if-no-files-found: error

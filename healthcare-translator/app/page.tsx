@@ -1,5 +1,8 @@
 import { Translator } from "@/components/translator"
 import { PrivacyNotice } from "@/components/privacy-notice"
+import { isLiveEnabled } from "@/lib/server-guard"
+
+export const dynamic = "force-dynamic"
 
 export default function Home() {
   return (
@@ -20,7 +23,7 @@ export default function Home() {
         </div>
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300 fill-mode-forwards">
           <PrivacyNotice />
-          <Translator />
+          <Translator liveEnabled={isLiveEnabled()} />
         </div>
       </div>
     </main>

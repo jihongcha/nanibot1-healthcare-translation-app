@@ -1,0 +1,57 @@
+import { test, expect } from "@playwright/test"
+
+test("default sample experience needs no credentials or third-party network", async ({ page, baseURL }, testInfo) => {
+  const external: string[] = []
+  page.on("request", r => { if (!r.url().startsWith(baseURL! + "/")) external.push(new URL(r.url()).origin) })
+  const response=await page.goto("/")
+  expect(response?.headers()["x-frame-options"]).toBe("DENY")
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer")
+  expect(response?.headers()["cache-control"]).toContain("no-store")
+  await expect(page.getByText("Offline sample mode", {exact:true})).toBeVisible()
+  await expect(page.getByLabel("Demo access code")).toHaveCount(0)
+  await expect(page.getByRole("button", {name:"Start recording"})).toHaveCount(0)
+  await expect(page.getByRole("button", {name:"Live translation"})).toHaveCount(0)
+  await page.getByRole("button", {name:"Show sample translation"}).click()
+  await expect(page.getByTestId("translation")).toContainText("Hola.")
+  await expect(page.getByText("Conversation History", {exact:true})).toBeVisible()
+  await expect(page.getByRole("button", {name:"Speak"})).toHaveCount(0)
+  await page.screenshot({path:testInfo.outputPath("offline-desktop.png"),fullPage:true,animations:"disabled"})
+  await page.getByRole("button", {name:"Clear History"}).click()
+  await expect(page.getByText("Conversation History", {exact:true})).toHaveCount(0)
+  await expect(page.getByTestId("translation")).toHaveText("Translation will appear here.")
+  expect(await page.evaluate(() => [localStorage.length,sessionStorage.length])).toEqual([0,0])
+  expect(external).toEqual([])
+})
+
+test("language switching, swapping, and fixed examples work", async ({page}) => {
+  await page.goto("/")
+  await page.getByLabel("Fictional example").selectOption("repeat")
+  await page.getByLabel("Target language").selectOption("ja-JP")
+  await page.getByRole("button",{name:"Show sample translation"}).click()
+  await expect(page.getByTestId("translation")).toHaveText("もう一度言っていただけますか？")
+  await page.getByRole("button",{name:"Swap languages"}).click()
+  await expect(page.getByLabel("Source language")).toHaveValue("ja-JP")
+  await expect(page.getByLabel("Target language")).toHaveValue("en-US")
+  await page.getByRole("button",{name:"Show sample translation"}).click()
+  await expect(page.getByTestId("translation")).toHaveText("Could you repeat that, please?")
+  await page.getByLabel("Target language").selectOption("ja-JP")
+  await expect(page.getByRole("button",{name:"Show sample translation"})).toBeDisabled()
+})
+
+test("history is limited and page exit discards local state", async ({page}) => {
+  await page.goto("/")
+  for(let i=0;i<23;i++) await page.getByRole("button",{name:"Show sample translation"}).click()
+  await expect(page.getByText("Conversation History",{exact:true})).toBeVisible()
+  await expect(page.getByText("Original (English)", {exact:true})).toHaveCount(21)
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")))
+  await expect(page.getByText("Conversation History",{exact:true})).toHaveCount(0)
+})
+
+test("mobile layout supports the same sample flow without horizontal overflow", async ({page}, testInfo) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto("/")
+  await page.getByRole("button",{name:"Show sample translation"}).click()
+  await expect(page.getByTestId("translation")).toContainText("Hola.")
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.screenshot({path:testInfo.outputPath("offline-mobile.png"),fullPage:true,animations:"disabled"})
+})

@@ -1,6 +1,6 @@
 "use client"
 
-import { Play, Pause } from "lucide-react"
+import { Play, Square } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -33,8 +33,8 @@ export function AudioControls({ isPlaying, onPlay, onPause, className }: AudioCo
     >
       {isPlaying ? (
         <>
-          <Pause className="h-4 w-4 mr-2" />
-          Pause
+          <Square className="h-4 w-4 mr-2" />
+          Stop playback
         </>
       ) : (
         <>
